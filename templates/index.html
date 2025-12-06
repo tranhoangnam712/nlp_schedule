@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Danh sách sự kiện</title>
+<style>
+    body { font-family: Arial; background: #f3f4f6; padding: 20px; }
+    form, ul { background: white; padding: 20px; border-radius: 8px;
+               box-shadow: 0 0 10px #ccc; width: 400px; margin:auto; }
+    li { margin: 5px 0; }
+    a { text-decoration: none; }
+</style>
+</head>
+<body>
+
+<h2 style="text-align:center;">Thêm sự kiện</h2>
+
+<form method="POST">
+    <input type="text" name="event_name" placeholder="Tên sự kiện..." required><br><br>
+    <input type="date" name="event_date" required>
+    <input type="time" name="event_time">
+    <input type="time" name="event_endtime"><br><br>
+    <input type="text" name="event_location" placeholder="Địa điểm (vd: phòng 302)"><br><br>
+    <input type="number" name="event_reminder" placeholder="Nhắc nhở (phút, vd: 15)"><br><br>
+    <button type="submit">Thêm</button>
+</form>
+
+<br>
+<center><a href="/calendar">Xem lịch dạng lưới</a></center>
+<br>
+<center><a href="/export/json">Xuất lịch ra JSON</a></center>
+<br>
+<form method="GET">
+    <input type="text" name="search" value="{{ search }}" placeholder="Tìm sự kiện...">
+    <button type="submit">Tìm</button>
+</form>
+
+<ul>
+    {% for e in events %}
+        <li>
+            {{ e.datetime }}
+                {% if e.endtime %}
+                - {{ e.endtime }}
+                {% endif %}
+                — <b>{{ e.name }}</b>
+            <a href="/edit/{{ e.id }}">[Sửa]</a>
+            <a href="/delete/{{ e.id }}">[Xóa]</a>
+        </li>
+    {% else %}
+        <li>Không có sự kiện</li>
+    {% endfor %}
+</ul>
+<!-- Chatbot widget -->
+<div id="chatbot" style="
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 300px;
+    max-height: 500px; /* Tăng chiều cao tối đa */
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    font-family: Arial, sans-serif;
+    ">
+    
+  <div id="chat-header" style="
+      background: #4f46e5;
+      color: white;
+      padding: 10px;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;">
+    Bot lịch 📅
+  </div>
+  
+  <div id="chat-body" style="flex:1; padding: 10px; display: flex; flex-direction: column; max-height: 400px;">
+    
+    <div id="chat-history" style="
+        flex: 1;
+        overflow-y: scroll; 
+        border: 1px solid #ddd; 
+        padding: 5px; 
+        margin-bottom: 10px; 
+        background: #f9f9f9;
+        height: 100%; 
+        min-height: 200px;">
+        </div>
+    
+    <div style="display: flex;">
+        <input type="text" id="chat-input" style="flex: 1; padding: 8px;" placeholder='Nhập yêu cầu đặt lịch...'>
+        <button id="chat-send" style="padding: 8px; margin-left: 5px; border: none; background: #4f46e5; color: white; border-radius: 4px;">Gửi</button>
+    </div>
+    
+    <div id="chat-result" style="margin-top:10px; color: green; font-size: 12px;"></div>
+    
+  </div>
+</div>
+
+<script>
+  const header = document.getElementById("chat-header");
+  const body = document.getElementById("chat-body");
+  header.onclick = () => {
+    body.style.display = (body.style.display === "none") ? "block" : "none";
+  };
+
+
+document.getElementById("chat-send").onclick = async () => {
+        const message = document.getElementById("chat-input").value;
+        if (!message) return;
+
+        document.getElementById("chat-input").value = "";
+        chat_add(message, true); // Hiển thị và lưu tin nhắn người dùng
+        document.getElementById("chat-send").disabled = true;
+
+        const resp = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: message }) 
+        });
+        
+        try {
+            const j = await resp.json();
+            
+            if (resp.ok && j.success) { 
+                // Thêm lịch thành công
+                chat_add(`✅ ${j.message}`, false); 
+                document.getElementById("chat-result").style.color = "green";
+                document.getElementById("chat-result").innerText = "🎉 Thêm lịch thành công! Đang tải lại...";
+                
+                // ⭐ Lựa chọn: Xóa lịch sử chat sau khi thêm sự kiện thành công
+                // localStorage.removeItem('chatHistory'); 
+
+                setTimeout(() => location.reload(), 500); 
+                
+            } else {
+                // Lỗi, Trùng lịch, hoặc Phản hồi không phải sự kiện
+                chat_add(`⚠️ ${j.message}`, false); 
+                document.getElementById("chat-result").style.color = "red";
+                document.getElementById("chat-result").innerText = `⚠️ Lỗi/Cảnh báo: ${j.message}`;
+            }
+        } catch (e) {
+            const rawText = await resp.text(); 
+            chat_add("🚨 Lỗi server: Phản hồi không phải JSON. Vui lòng kiểm tra log server!", false);
+            document.getElementById("chat-result").style.color = "red";
+            document.getElementById("chat-result").innerText = `⚠️ Lỗi phản hồi. Mã lỗi: ${resp.status}. Xem console để biết chi tiết.`;
+            console.error("Lỗi parse JSON response. Phản hồi thô:", rawText);
+        } finally {
+            document.getElementById("chat-send").disabled = false;
+        }
+    };
+// -----------------------------------------------------------
+  // NEW: Thêm kiểm tra định kỳ nhắc nhở
+  // -----------------------------------------------------------
+
+  async function checkReminders() {
+    // 1. Lấy danh sách sự kiện từ server (qua route mới)
+    const resp = await fetch("/api/reminders");
+    const eventsToRemind = await resp.json();
+
+    if (eventsToRemind && eventsToRemind.length > 0) {
+      eventsToRemind.forEach(e => {
+        // 2. Hiển thị thông báo (pop-up)
+        const msg = `🔔 NHẮC NHỞ: Sự kiện '${e.name}' sẽ diễn ra vào ${e.datetime} tại ${e.location || 'chưa rõ'}.`;
+        
+        // Dùng alert() hoặc console.log() nếu không muốn dùng Notification API
+        // alert(msg); 
+        console.log(msg); // Hiện thông báo trong console
+
+        // Hoặc: Dùng Notification API (chuyên nghiệp hơn, cần user cho phép)
+        // if (Notification.permission === "granted") {
+        //   new Notification("LỊCH HẸN SẮP TỚI", { body: msg, icon: "/static/icon.png" });
+        // } else if (Notification.permission !== "denied") {
+        //   Notification.requestPermission().then(permission => {
+        //     if (permission === "granted") {
+        //       new Notification("LỊCH HẸN SẮP TỚI", { body: msg, icon: "/static/icon.png" });
+        //     }
+        //   });
+        // }
+
+        // 3. Mark event đã nhắc nhở (để không nhắc lại)
+        // Chức năng này cần API server để lưu trạng thái, nhưng hiện tại ta dùng 
+        // sessionStorage/localStorage để đơn giản hóa cho ví dụ này.
+        sessionStorage.setItem(`reminded_${e.id}`, 'true');
+
+        // Báo cho người dùng bằng alert đơn giản
+        alert(msg); 
+      });
+    }
+  }
+  load_chat_history();
+  // 4. Thiết lập kiểm tra định kỳ (60 giây = 60000ms)
+  // Chỉ chạy nếu người dùng đồng ý thông báo (hoặc luôn chạy với console.log/alert)
+  // Đảm bảo script này chỉ chạy trên trang index (có chatbot widget)
+  setInterval(checkReminders, 60000); 
+
+  // Chạy lần đầu tiên sau khi tải trang 5 giây
+  setTimeout(checkReminders, 5000);
+
+function chat_add(message, is_user) {
+        const history = document.getElementById("chat-history");
+        
+        // 1. Thêm vào UI 
+        const new_message = document.createElement("p");
+        new_message.style.textAlign = is_user ? "right" : "left";
+        new_message.style.backgroundColor = is_user ? "#dbeafe" : "#f0f0f0";
+        new_message.style.padding = "8px 10px";
+        new_message.style.borderRadius = "15px";
+        new_message.style.maxWidth = "85%";
+        new_message.style.margin = is_user ? "5px 0 5px auto" : "5px auto 5px 0";
+        new_message.style.fontSize = "14px";
+        new_message.innerHTML = message;
+        history.appendChild(new_message);
+        history.scrollTop = history.scrollHeight; // Cuộn xuống dưới cùng
+
+        // 2. LƯU VÀO LOCALSTORAGE
+        let chatHistory = JSON.parse(localStorage.getItem('chatHistory') || '[]');
+        chatHistory.push({ message: message, is_user: is_user });
+        localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+    }
+function load_chat_history() {
+        const chatHistoryDiv = document.getElementById("chat-history");
+        
+        // Luôn xóa nội dung cũ trước khi tải lại
+        chatHistoryDiv.innerHTML = ''; 
+
+        let history = JSON.parse(localStorage.getItem('chatHistory') || '[]');
+        
+        history.forEach(item => {
+            const new_message = document.createElement("p");
+            new_message.style.textAlign = item.is_user ? "right" : "left";
+            new_message.style.backgroundColor = item.is_user ? "#dbeafe" : "#f0f0f0";
+            new_message.style.padding = "8px 10px";
+            new_message.style.borderRadius = "15px";
+            new_message.style.maxWidth = "85%";
+            new_message.style.margin = item.is_user ? "5px 0 5px auto" : "5px auto 5px 0";
+            new_message.style.fontSize = "14px";
+            new_message.innerHTML = item.message;
+            chatHistoryDiv.appendChild(new_message);
+        });
+
+        // Nếu localStorage trống, thêm lời chào ban đầu
+        if (history.length === 0) {
+            chat_add("Xin chào! Tôi là Bot lịch. Bạn có thể nói: 'Ngày mai đi học lúc 7h' để đặt lịch.", false);
+        }
+
+        chatHistoryDiv.scrollTop = chatHistoryDiv.scrollHeight;
+    }
+</script>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <script>
+      alert("{{ messages[0] }}");
+    </script>
+  {% endif %}
+{% endwith %}
+
+</body>
+</html>

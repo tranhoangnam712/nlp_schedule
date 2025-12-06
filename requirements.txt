@@ -1,0 +1,4 @@
+Flask>=3.1.0,<4
+python-dateutil>=2.9.0,<3
+requests>=2.32.0,<3
+underthesea>=8.3.0,<9

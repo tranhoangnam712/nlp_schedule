@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Sửa sự kiện</title>
+<style>
+body { background:#f3f4f6; padding: 20px; font-family: Arial; }
+form { background:white; padding:20px; border-radius:8px; box-shadow:0 0 10px #ccc; width:400px; margin:auto; }
+</style>
+</head>
+<body>
+
+<h2 style="text-align:center;">Sửa sự kiện</h2>
+
+<form method="POST">
+    <input type="text" name="event_name" value="{{ event.name }}" required><br><br>
+    <input type="date" name="event_date" value="{{ event_day }}" required>
+    <input type="time" name="event_time" value="{{ event_time }}">
+    <input type="time" name="event_endtime" value="{{ event_endtime }}"><br><br>
+    
+    <input type="text" name="event_location" value="{{ event_location }}" placeholder="Địa điểm (vd: phòng 302)"><br><br>
+    <input type="number" name="event_reminder" value="{{ event_reminder }}" placeholder="Nhắc nhở (phút, vd: 15)"><br><br>
+    
+    <button type="submit">Lưu</button>
+</form>
+
+<br>
+<center><a href="/">Quay lại</a></center>
+
+</body>
+</html>

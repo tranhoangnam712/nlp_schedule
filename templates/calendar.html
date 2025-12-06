@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Lịch tháng</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f3f4f6;
+        padding: 20px;
+    }
+    h2 {
+        text-align: center;
+    }
+    .nav {
+        text-align: center;
+        margin-bottom: 10px;
+    }
+    table {
+        margin: auto;
+        border-collapse: collapse;
+        background: white;
+        box-shadow: 0 0 10px #ccc;
+    }
+    th {
+        background: #4f46e5;
+        color: white;
+        padding: 8px;
+    }
+    td {
+        border: 1px solid #ddd;
+        width: 120px;
+        height: 100px;
+        vertical-align: top;
+        padding: 5px;
+    }
+    .day {
+        font-weight: bold;
+        color: #111;
+    }
+    .event {
+        background: #dbeafe;
+        padding: 2px 4px;
+        margin-top: 3px;
+        font-size: 12px;
+        border-radius: 4px;
+        display: block;
+        color: #1e3a8a;
+    }
+    a {
+        text-decoration: none;
+    }
+</style>
+</head>
+<body>
+
+<h2>{{ month_name }} {{ year }}</h2>
+
+<div class="nav">
+    <a href="/calendar?year={{ prev_year }}&month={{ prev_month }}">⬅ Tháng trước</a>
+    &nbsp;|&nbsp;
+    <a href="/calendar?year={{ next_year }}&month={{ next_month }}">Tháng sau ➡</a>
+</div>
+
+<table>
+    <tr>
+        <th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>T6</th><th>T7</th><th>CN</th>
+    </tr>
+
+    {% for week in cal %}
+    <tr>
+        {% for d in week %}
+            {% if d == 0 %}
+                <td style="background:#f9fafb;"></td>
+            {% else %}
+                <td>
+                    <div class="day">
+                        <a href="/day/{{ year }}-{{ '%02d'|format(month) }}-{{ '%02d'|format(d) }}">
+                            {{ d }}
+                        </a>
+                    </div>
+
+                    {% if event_map.get(d) %}
+                        {% for e in event_map[d] %}
+                            <a class="event" href="/edit/{{ e.id }}">{{ e.name }}{% if e.endtime %}<br>
+                                <small>{{ e.datetime.split()[1] }} - {{ e.endtime }}</small>
+                                {% endif %}</a>
+                        {% endfor %}
+                    {% endif %}
+                </td>
+            {% endif %}
+        {% endfor %}
+    </tr>
+    {% endfor %}
+</table>
+
+<br>
+<center><a href="/">Về danh sách sự kiện</a></center>
+</body>
+</html>
